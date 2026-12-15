@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Color Pop! - Learn & Play with Colors</title>
+    <!-- Tailwind CSS for layout and responsive utilities -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka for playful, kid-friendly rounded typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Tone.js for cheerful synthesized chimes and sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        /* Custom kid-friendly styling and animations */
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            background-image: radial-gradient(#cbd5e1 1.5px, transparent 1.5px), radial-gradient(#cbd5e1 1.5px, #f8fafc 1.5px);
+            background-size: 40px 40px;
+            background-position: 0 0, 20px 20px;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        /* Tactile 3D Button Styling */
+        .color-btn {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .color-btn:active, .color-btn.pressed {
+            transform: translateY(6px) scale(0.96);
+        }
+
+        /* Glossy top highlight on buttons for toy-like feel */
+        .color-btn::after {
+            content: '';
+            position: absolute;
+            top: 6px;
+            left: 10%;
+            width: 80%;
+            height: 22%;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.45), rgba(255,255,255,0.0));
+            border-radius: 9999px;
+            pointer-events: none;
+        }
+
+        /* Pop-out animation when clicked */
+        @keyframes popBounce {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.08) rotate(-2deg); }
+            70% { transform: scale(0.96) rotate(2deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+
+        .animate-pop {
+            animation: popBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Gentle shake animation for wrong answer in Quiz mode */
+        @keyframes gentleWobble {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px) rotate(-2deg); }
+            50% { transform: translateX(8px) rotate(2deg); }
+            75% { transform: translateX(-5px) rotate(-1deg); }
+        }
+
+        .animate-wobble {
+            animation: gentleWobble 0.4s ease-in-out;
+        }
+
+        /* Floating Confetti Particle */
+        .confetti {
+            position: fixed;
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            pointer-events: none;
+            z-index: 50;
+            animation: fallAndSpin 1.4s ease-out forwards;
+        }
+
+        @keyframes fallAndSpin {
+            0% {
+                opacity: 1;
+                transform: translate(0, 0) rotate(0deg) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(var(--tx), var(--ty)) rotate(720deg) scale(0.4);
+            }
+        }
+
+        /* Mode toggle pill transition */
+        .mode-btn {
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Swirling bowl animation for Mix Colors mode */
+        @keyframes swirlMix {
+            0% { transform: scale(1) rotate(0deg); }
+            35% { transform: scale(1.12) rotate(12deg); }
+            70% { transform: scale(0.95) rotate(-10deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+
+        .animate-swirl {
+            animation: swirlMix 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-3 sm:p-6 text-slate-800">
+
+    <!-- Header & Controls -->
+    <header class="max-w-5xl w-full mx-auto flex flex-col md:flex-row items-center justify-between gap-4 bg-white/90 backdrop-blur-md p-4 rounded-3xl shadow-lg border-4 border-indigo-100">
+        <!-- Brand Title -->
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-500 via-amber-400 to-cyan-400 flex items-center justify-center shadow-md text-2xl animate-bounce">
+                🎨
+            </div>
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
+                    Color Pop!
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-500 font-medium">Tap, mix & learn 60 colorful shades!</p>
+            </div>
+        </div>
+
+        <!-- Mode Switcher & Sound Controls -->
+        <div class="flex items-center gap-2 sm:gap-3 flex-wrap justify-center">
+            <!-- Explore, Quiz, and Mix Mode Toggle -->
+            <div class="bg-slate-100 p-1.5 rounded-2xl flex items-center gap-1 border-2 border-slate-200 flex-wrap justify-center">
+                <button id="btn-explore" onclick="setMode('explore')" class="mode-btn px-3 sm:px-4 py-2 rounded-xl font-bold text-sm sm:text-base bg-indigo-500 text-white shadow-md">
+                    ✨ Explore
+                </button>
+                <button id="btn-quiz" onclick="setMode('quiz')" class="mode-btn px-3 sm:px-4 py-2 rounded-xl font-bold text-sm sm:text-base text-slate-600 hover:bg-slate-200/70">
+                    🎯 Find Color
+                </button>
+                <button id="btn-mix" onclick="setMode('mix')" class="mode-btn px-3 sm:px-4 py-2 rounded-xl font-bold text-sm sm:text-base text-slate-600 hover:bg-slate-200/70">
+                    🧪 Mix Colors
+                </button>
+            </div>
+
+            <!-- Sound / Voice Toggle Button -->
+            <button id="btn-mute" onclick="toggleMute()" aria-label="Toggle Sound" class="p-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-700 border-2 border-amber-300 shadow-sm transition active:scale-95 text-xl" title="Mute / Unmute">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- Interactive Prompt Banner -->
+    <section class="max-w-5xl w-full mx-auto my-4">
+        <div id="banner-card" class="bg-white rounded-3xl p-4 sm:p-5 shadow-md border-4 border-sky-100 flex flex-col sm:flex-row items-center justify-between gap-3 transition-all duration-300">
+            <div class="flex items-center gap-3 text-center sm:text-left">
+                <span id="banner-icon" class="text-3xl sm:text-4xl">👆</span>
+                <div>
+                    <h2 id="banner-title" class="text-xl sm:text-2xl font-bold text-slate-800">
+                        Tap any color below!
+                    </h2>
+                    <p id="banner-subtitle" class="text-sm text-slate-500 font-medium">
+                        Explore 60 classic, pastel, jewel & metallic colors!
+                    </p>
+                </div>
+            </div>
+
+            <!-- Action Controls inside Banner (Repeat Prompt in Quiz Mode, Score Badge) -->
+            <div id="quiz-controls" class="hidden items-center gap-3">
+                <div class="bg-amber-100 border-2 border-amber-300 px-4 py-1.5 rounded-2xl flex items-center gap-1.5">
+                    <span class="text-lg">⭐</span>
+                    <span id="score-display" class="font-bold text-amber-800 text-lg">0</span>
+                </div>
+                <button onclick="repeatQuizPrompt()" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:translate-y-0.5 text-white font-bold rounded-2xl shadow-md flex items-center gap-2 transition">
+                    <span>🗣️</span>
+                    <span>Hear Again</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Interactive Color Mixing Lab Station (Shown only in 'mix' mode) -->
+    <section id="mix-station" class="hidden max-w-5xl w-full mx-auto mb-5">
+        <div class="bg-white/95 rounded-3xl p-5 sm:p-6 shadow-xl border-4 border-purple-200 flex flex-col items-center gap-5">
+            <!-- Mixing Slots & Cauldron Bowl -->
+            <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-6 w-full">
+                <!-- Slot 1 -->
+                <div class="flex flex-col items-center gap-1.5">
+                    <div id="mix-slot-1" class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl border-4 border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-slate-400 font-bold shadow-inner transition-all duration-300">
+                        <span class="text-2xl">1️⃣</span>
+                        <span class="text-xs">Color 1</span>
+                    </div>
+                </div>
+
+                <span class="text-3xl sm:text-4xl font-extrabold text-purple-500">+</span>
+
+                <!-- Slot 2 -->
+                <div class="flex flex-col items-center gap-1.5">
+                    <div id="mix-slot-2" class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl border-4 border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-slate-400 font-bold shadow-inner transition-all duration-300">
+                        <span class="text-2xl">2️⃣</span>
+                        <span class="text-xs">Color 2</span>
+                    </div>
+                </div>
+
+                <span class="text-3xl sm:text-4xl font-extrabold text-purple-500">=</span>
+
+                <!-- Giant Result Bowl -->
+                <div class="flex flex-col items-center gap-1.5">
+                    <div id="mix-result-bowl" class="w-28 h-28 sm:w-36 sm:h-36 rounded-full border-8 border-purple-100 bg-gradient-to-br from-slate-100 to-slate-200 flex flex-col items-center justify-center text-center p-2 shadow-lg transition-all duration-300">
+                        <span id="mix-result-emoji" class="text-3xl sm:text-4xl">🥣</span>
+                        <span id="mix-result-name" class="text-sm sm:text-base font-extrabold text-slate-500 leading-tight mt-1">Magic Bowl</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lab Controls & Quick Recipe Hints -->
+            <div class="flex flex-wrap items-center justify-center gap-3 w-full pt-2 border-t-2 border-slate-100">
+                <button onclick="clearMixBowl()" class="px-5 py-2.5 rounded-2xl bg-rose-500 hover:bg-rose-600 active:translate-y-0.5 text-white font-bold shadow-md flex items-center gap-2 transition">
+                    <span>🔄</span>
+                    <span>Mix Again / Clear Bowl</span>
+                </button>
+                <div class="text-xs sm:text-sm text-slate-500 font-medium bg-purple-50 px-4 py-2 rounded-2xl border border-purple-100 text-center">
+                    💡 Mix <b>ANY 2 of our 60 colors</b>! Try <b>Blue + White</b>, <b>Crimson + Gold</b>, <b>Mint + Blue</b>, or <b>Yellow + Red</b>!
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Category Filter Bar for Easy Browsing of 60 Colors -->
+    <section class="max-w-5xl w-full mx-auto mb-3">
+        <div id="category-bar" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 justify-start sm:justify-center">
+            <button onclick="setCategory('all')" data-cat="all" class="cat-btn px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold bg-slate-800 text-white shadow-sm whitespace-nowrap transition">
+                🌈 All (60)
+            </button>
+            <button onclick="setCategory('warm')" data-cat="warm" class="cat-btn px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold bg-white text-slate-600 border-2 border-slate-200 hover:bg-rose-50 whitespace-nowrap transition">
+                ❤️ Reds & Pinks
+            </button>
+            <button onclick="setCategory('sunny')" data-cat="sunny" class="cat-btn px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold bg-white text-slate-600 border-2 border-slate-200 hover:bg-amber-50 whitespace-nowrap transition">
+                ☀️ Oranges & Yellows
+            </button>
+            <button onclick="setCategory('green')" data-cat="green" class="cat-btn px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold bg-white text-slate-600 border-2 border-slate-200 hover:bg-emerald-50 whitespace-nowrap transition">
+                🌿 Greens
+            </button>
+            <button onclick="setCategory('blue')" data-cat="blue" class="cat-btn px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold bg-white text-slate-600 border-2 border-slate-200 hover:bg-sky-50 whitespace-nowrap transition">
+                🌊 Blues
+            </button>
+            <button onclick="setCategory('purple')" data-cat="purple" class="cat-btn px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold bg-white text-slate-600 border-2 border-slate-200 hover:bg-purple-50 whitespace-nowrap transition">
+                🔮 Purples
+            </button>
+            <button onclick="setCategory('earth')" data-cat="earth" class="cat-btn px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold bg-white text-slate-600 border-2 border-slate-200 hover:bg-stone-100 whitespace-nowrap transition">
+                ✨ Earth & Metals
+            </button>
+        </div>
+    </section>
+
+    <!-- Main Color Grid -->
+    <main class="max-w-5xl w-full mx-auto flex-grow flex items-center justify-center my-1">
+        <div id="color-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5 sm:gap-3.5 w-full">
+            <!-- Color buttons will be dynamically injected here -->
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="max-w-5xl w-full mx-auto mt-6 text-center text-xs sm:text-sm text-slate-400 font-medium">
+        Built for little learners • 60 Vibrant Colors & Smart Mixing Lab • Web Speech & Audio
+    </footer>
+
+    <script>
+        /**
+         * Expanded Color Palette (60 Classic, Mixed, Pastel, Jewel, Earth & Metallic Shades)
+         */
+        const COLORS = [
+            // Reds & Pinks (10)
+            { id: 'red', name: 'Red', cat: 'warm', bg: '#EF4444', shadow: '#B91C1C', text: '#FFFFFF', emoji: '🍎', note: 'C4' },
+            { id: 'scarlet', name: 'Scarlet', cat: 'warm', bg: '#F43F5E', shadow: '#BE123C', text: '#FFFFFF', emoji: '🐞', note: 'D4' },
+            { id: 'crimson', name: 'Crimson', cat: 'warm', bg: '#DC2626', shadow: '#7F1D1D', text: '#FFFFFF', emoji: '🍓', note: 'E4' },
+            { id: 'ruby', name: 'Ruby', cat: 'warm', bg: '#9F1239', shadow: '#4C0519', text: '#FFFFFF', emoji: '💎', note: 'F4' },
+            { id: 'maroon', name: 'Maroon', cat: 'warm', bg: '#881337', shadow: '#4C0519', text: '#FFFFFF', emoji: '🍒', note: 'G4' },
+            { id: 'burgundy', name: 'Burgundy', cat: 'warm', bg: '#701A3C', shadow: '#3B071E', text: '#FFFFFF', emoji: '🍇', note: 'A4' },
+            { id: 'pink', name: 'Pink', cat: 'warm', bg: '#F472B6', shadow: '#DB2777', text: '#FFFFFF', emoji: '🦩', note: 'B4' },
+            { id: 'hotpink', name: 'Hot Pink', cat: 'warm', bg: '#EC4899', shadow: '#9D174D', text: '#FFFFFF', emoji: '🎀', note: 'C5' },
+            { id: 'rose', name: 'Rose', cat: 'warm', bg: '#FB7185', shadow: '#E11D48', text: '#FFFFFF', emoji: '🌹', note: 'D5' },
+            { id: 'salmon', name: 'Salmon', cat: 'warm', bg: '#FDA4AF', shadow: '#E11D48', text: '#4C0519', emoji: '🍣', note: 'E5' },
+
+            // Oranges & Yellows (10)
+            { id: 'orange', name: 'Orange', cat: 'sunny', bg: '#F97316', shadow: '#C2410C', text: '#FFFFFF', emoji: '🍊', note: 'F5' },
+            { id: 'tangerine', name: 'Tangerine', cat: 'sunny', bg: '#FB923C', shadow: '#EA580C', text: '#431407', emoji: '🥕', note: 'G5' },
+            { id: 'coral', name: 'Coral', cat: 'sunny', bg: '#FF7F50', shadow: '#C2410C', text: '#FFFFFF', emoji: '🪸', note: 'A5' },
+            { id: 'peach', name: 'Peach', cat: 'sunny', bg: '#FDBA74', shadow: '#C2410C', text: '#431407', emoji: '🍑', note: 'B5' },
+            { id: 'terracotta', name: 'Terracotta', cat: 'sunny', bg: '#C2410C', shadow: '#7C2D12', text: '#FFFFFF', emoji: '🏺', note: 'C4' },
+            { id: 'amber', name: 'Amber', cat: 'sunny', bg: '#F59E0B', shadow: '#B45309', text: '#451A03', emoji: '🍯', note: 'D4' },
+            { id: 'yellow', name: 'Yellow', cat: 'sunny', bg: '#FACC15', shadow: '#CA8A04', text: '#422006', emoji: '🌟', note: 'E4' },
+            { id: 'lemon', name: 'Lemon', cat: 'sunny', bg: '#FEF08A', shadow: '#EAB308', text: '#422006', emoji: '🍋', note: 'F4' },
+            { id: 'mustard', name: 'Mustard', cat: 'sunny', bg: '#CA8A04', shadow: '#854D0E', text: '#FFFFFF', emoji: '🌭', note: 'G4' },
+            { id: 'gold', name: 'Gold', cat: 'sunny', bg: '#EAB308', shadow: '#A16207', text: '#422006', emoji: '👑', note: 'A4' },
+
+            // Greens (10)
+            { id: 'green', name: 'Green', cat: 'green', bg: '#22C55E', shadow: '#15803D', text: '#FFFFFF', emoji: '🐸', note: 'B4' },
+            { id: 'lime', name: 'Lime', cat: 'green', bg: '#84CC16', shadow: '#4D7C0F', text: '#1A2E05', emoji: '🍏', note: 'C5' },
+            { id: 'chartreuse', name: 'Chartreuse', cat: 'green', bg: '#A3E635', shadow: '#65A30D', text: '#1A2E05', emoji: '🎾', note: 'D5' },
+            { id: 'mint', name: 'Mint', cat: 'green', bg: '#6EE7B7', shadow: '#059669', text: '#064E3B', emoji: '🍃', note: 'E5' },
+            { id: 'seafoam', name: 'Seafoam', cat: 'green', bg: '#99F6E4', shadow: '#0D9488', text: '#134E4A', emoji: '🐚', note: 'F5' },
+            { id: 'emerald', name: 'Emerald', cat: 'green', bg: '#10B981', shadow: '#047857', text: '#FFFFFF', emoji: '🐊', note: 'G5' },
+            { id: 'forestgreen', name: 'Forest Green', cat: 'green', bg: '#15803D', shadow: '#052E16', text: '#FFFFFF', emoji: '🌲', note: 'A5' },
+            { id: 'sage', name: 'Sage', cat: 'green', bg: '#86EFAC', shadow: '#16A34A', text: '#14532D', emoji: '🌿', note: 'B5' },
+            { id: 'olive', name: 'Olive', cat: 'green', bg: '#65A30D', shadow: '#365314', text: '#FFFFFF', emoji: '🫒', note: 'C4' },
+            { id: 'teal', name: 'Teal', cat: 'green', bg: '#14B8A6', shadow: '#115E59', text: '#FFFFFF', emoji: '🦚', note: 'D4' },
+
+            // Blues (10)
+            { id: 'blue', name: 'Blue', cat: 'blue', bg: '#3B82F6', shadow: '#1D4ED8', text: '#FFFFFF', emoji: '🐳', note: 'E4' },
+            { id: 'skyblue', name: 'Sky Blue', cat: 'blue', bg: '#38BDF8', shadow: '#0284C7', text: '#FFFFFF', emoji: '🪁', note: 'F4' },
+            { id: 'cyan', name: 'Cyan', cat: 'blue', bg: '#06B6D4', shadow: '#0E7490', text: '#FFFFFF', emoji: '🧊', note: 'G4' },
+            { id: 'aqua', name: 'Aqua', cat: 'blue', bg: '#22D3EE', shadow: '#0891B2', text: '#083344', emoji: '💧', note: 'A4' },
+            { id: 'turquoise', name: 'Turquoise', cat: 'blue', bg: '#2DD4BF', shadow: '#0F766E', text: '#042F2E', emoji: '🐬', note: 'B4' },
+            { id: 'cobalt', name: 'Cobalt', cat: 'blue', bg: '#2563EB', shadow: '#1E40AF', text: '#FFFFFF', emoji: '🦋', note: 'C5' },
+            { id: 'royalblue', name: 'Royal Blue', cat: 'blue', bg: '#1D4ED8', shadow: '#1E3A8A', text: '#FFFFFF', emoji: '🫐', note: 'D5' },
+            { id: 'navy', name: 'Navy', cat: 'blue', bg: '#1E3A8A', shadow: '#172554', text: '#FFFFFF', emoji: '⚓', note: 'E5' },
+            { id: 'periwinkle', name: 'Periwinkle', cat: 'blue', bg: '#93C5FD', shadow: '#2563EB', text: '#1E3A8A', emoji: '🩵', note: 'F5' },
+            { id: 'indigo', name: 'Indigo', cat: 'blue', bg: '#4F46E5', shadow: '#312E81', text: '#FFFFFF', emoji: '🌌', note: 'G5' },
+
+            // Purples (8)
+            { id: 'purple', name: 'Purple', cat: 'purple', bg: '#A855F7', shadow: '#7E22CE', text: '#FFFFFF', emoji: '🍇', note: 'A5' },
+            { id: 'violet', name: 'Violet', cat: 'purple', bg: '#8B5CF6', shadow: '#5B21B6', text: '#FFFFFF', emoji: '🔮', note: 'B5' },
+            { id: 'lavender', name: 'Lavender', cat: 'purple', bg: '#C084FC', shadow: '#7E22CE', text: '#FFFFFF', emoji: '🪻', note: 'C4' },
+            { id: 'lilac', name: 'Lilac', cat: 'purple', bg: '#D8B4FE', shadow: '#9333EA', text: '#3B0764', emoji: '🦄', note: 'D4' },
+            { id: 'orchid', name: 'Orchid', cat: 'purple', bg: '#E879F9', shadow: '#A21CAF', text: '#4A044E', emoji: '🌸', note: 'E4' },
+            { id: 'magenta', name: 'Magenta', cat: 'purple', bg: '#D946EF', shadow: '#A21CAF', text: '#FFFFFF', emoji: '🌺', note: 'F4' },
+            { id: 'fuchsia', name: 'Fuchsia', cat: 'purple', bg: '#C026D3', shadow: '#86198F', text: '#FFFFFF', emoji: '🍭', note: 'G4' },
+            { id: 'plum', name: 'Plum', cat: 'purple', bg: '#701A75', shadow: '#4A044E', text: '#FFFFFF', emoji: '🍆', note: 'A4' },
+
+            // Earth Tones, Neutrals & Metallics (12)
+            { id: 'brown', name: 'Brown', cat: 'earth', bg: '#92400E', shadow: '#451A03', text: '#FFFFFF', emoji: '🧸', note: 'B4' },
+            { id: 'chocolate', name: 'Chocolate', cat: 'earth', bg: '#78350F', shadow: '#451A03', text: '#FFFFFF', emoji: '🍫', note: 'C5' },
+            { id: 'copper', name: 'Copper', cat: 'earth', bg: '#B45309', shadow: '#78350F', text: '#FFFFFF', emoji: '🪙', note: 'D5' },
+            { id: 'bronze', name: 'Bronze', cat: 'earth', bg: '#A16207', shadow: '#713F12', text: '#FFFFFF', emoji: '🥉', note: 'E5' },
+            { id: 'tan', name: 'Tan', cat: 'earth', bg: '#D97706', shadow: '#92400E', text: '#FFFFFF', emoji: '🦁', note: 'F5' },
+            { id: 'beige', name: 'Beige', cat: 'earth', bg: '#FDE68A', shadow: '#D97706', text: '#451A03', emoji: '🥪', note: 'G5' },
+            { id: 'ivory', name: 'Ivory', cat: 'earth', bg: '#FEF9C3', shadow: '#CA8A04', text: '#422006', emoji: '🍦', note: 'A5' },
+            { id: 'white', name: 'White', cat: 'earth', bg: '#FFFFFF', shadow: '#CBD5E1', text: '#1E293B', border: '#E2E8F0', emoji: '☁️', note: 'B5' },
+            { id: 'silver', name: 'Silver', cat: 'earth', bg: '#CBD5E1', shadow: '#64748B', text: '#0F172A', emoji: '🤖', note: 'C4' },
+            { id: 'gray', name: 'Gray', cat: 'earth', bg: '#64748B', shadow: '#334155', text: '#FFFFFF', emoji: '🐘', note: 'D4' },
+            { id: 'charcoal', name: 'Charcoal', cat: 'earth', bg: '#334155', shadow: '#0F172A', text: '#FFFFFF', emoji: '🪨', note: 'E4' },
+            { id: 'black', name: 'Black', cat: 'earth', bg: '#1E293B', shadow: '#090D16', text: '#FFFFFF', emoji: '🐈‍⬛', note: 'F4' }
+        ];
+
+        /**
+         * Comprehensive Color Mixing Recipes Map (order-independent key: "colorA+colorB")
+         */
+        const MIX_RECIPES = {
+            // Classic Primary & Secondary Mixes
+            'red+yellow': 'orange',
+            'blue+yellow': 'green',
+            'blue+red': 'purple',
+            'red+white': 'pink',
+            'black+white': 'gray',
+            'blue+green': 'teal',
+            'purple+red': 'magenta',
+            'green+yellow': 'lime',
+            'blue+white': 'skyblue',
+            'green+white': 'mint',
+            'orange+white': 'peach',
+            'purple+white': 'lavender',
+            'yellow+white': 'lemon',
+            'pink+white': 'salmon',
+            'gray+white': 'silver',
+            'black+gray': 'charcoal',
+
+            // Warm & Jewel Blends
+            'orange+red': 'scarlet',
+            'orange+yellow': 'amber',
+            'amber+yellow': 'gold',
+            'gold+brown': 'bronze',
+            'orange+brown': 'copper',
+            'copper+red': 'terracotta',
+            'black+red': 'maroon',
+            'crimson+black': 'burgundy',
+            'crimson+purple': 'ruby',
+            'red+brown': 'crimson',
+            'pink+red': 'hotpink',
+            'pink+rose': 'rose',
+            'hotpink+purple': 'fuchsia',
+            'pink+purple': 'orchid',
+            'pink+yellow': 'coral',
+            'coral+white': 'salmon',
+            'yellow+brown': 'mustard',
+
+            // Cool Blues, Greens & Purples
+            'blue+purple': 'indigo',
+            'indigo+blue': 'royalblue',
+            'blue+cobalt': 'royalblue',
+            'black+blue': 'navy',
+            'blue+teal': 'turquoise',
+            'cyan+green': 'turquoise',
+            'blue+cyan': 'aqua',
+            'skyblue+white': 'periwinkle',
+            'blue+lavender': 'periwinkle',
+            'mint+white': 'seafoam',
+            'green+teal': 'emerald',
+            'black+green': 'forestgreen',
+            'green+gray': 'sage',
+            'lime+yellow': 'chartreuse',
+            'black+yellow': 'olive',
+            'brown+green': 'olive',
+            'indigo+purple': 'violet',
+            'lavender+white': 'lilac',
+            'black+purple': 'plum',
+            'maroon+purple': 'plum',
+
+            // Earthy Tertiary Mixes
+            'green+red': 'brown',
+            'black+brown': 'chocolate',
+            'brown+white': 'tan',
+            'beige+white': 'ivory',
+            'tan+white': 'beige'
+        };
+
+        // Game State
+        let currentMode = 'explore'; // 'explore' | 'quiz' | 'mix'
+        let currentCategory = 'all'; // 'all' | 'warm' | 'sunny' | 'green' | 'blue' | 'purple' | 'earth'
+        let targetColor = null;
+        let score = 0;
+        let isMuted = false;
+        let isTransitioningQuiz = false;
+        let preferredVoice = null;
+
+        // Mix Lab State
+        let mixSelection = [];
+
+        // Tone.js Synthesizer for playful sound effects
+        let synth = null;
+        let audioInitialized = false;
+
+        /**
+         * Initialize Tone.js Audio Engine on first user gesture
+         */
+        async function initAudio() {
+            if (audioInitialized) return;
+            try {
+                await Tone.start();
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'triangle' },
+                    envelope: {
+                        attack: 0.02,
+                        decay: 0.2,
+                        sustain: 0.1,
+                        release: 0.6
+                    }
+                }).toDestination();
+                synth.volume.value = -6;
+                audioInitialized = true;
+            } catch (e) {
+                console.warn('Web Audio initialization deferred:', e);
+            }
+        }
+
+        /**
+         * Select a friendly English voice for SpeechSynthesis
+         */
+        function loadVoices() {
+            if (!('speechSynthesis' in window)) return;
+            const voices = window.speechSynthesis.getVoices();
+            if (voices.length > 0) {
+                // Prioritize natural/friendly English voices
+                preferredVoice =
+                    voices.find(v => v.lang.startsWith('en') && (v.name.includes('Samantha') || v.name.includes('Google US English') || v.name.includes('Victoria') || v.name.includes('Natural'))) ||
+                    voices.find(v => v.lang.startsWith('en-US')) ||
+                    voices.find(v => v.lang.startsWith('en')) ||
+                    voices[0];
+            }
+        }
+
+        if ('speechSynthesis' in window) {
+            loadVoices();
+            window.speechSynthesis.onvoiceschanged = loadVoices;
+        }
+
+        /**
+         * Speak text aloud using Web Speech API
+         * @param {string} text - Phrase to speak
+         * @param {number} pitch - Voice pitch (slightly higher for cheerful kid-friendly tone)
+         * @param {number} rate - Speaking speed
+         */
+        function speak(text, pitch = 1.15, rate = 0.95) {
+            if (isMuted || !('speechSynthesis' in window)) return;
+
+            try {
+                // Cancel ongoing speech so rapid taps respond immediately
+                window.speechSynthesis.cancel();
+
+                const utterance = new SpeechSynthesisUtterance(text);
+                if (preferredVoice) {
+                    utterance.voice = preferredVoice;
+                }
+                utterance.pitch = pitch;
+                utterance.rate = rate;
+                utterance.volume = 1.0;
+
+                window.speechSynthesis.speak(utterance);
+            } catch (err) {
+                console.error('Speech synthesis error:', err);
+            }
+        }
+
+        /**
+         * Play musical chime using Tone.js
+         */
+        function playChime(note) {
+            if (isMuted || !synth) return;
+            try {
+                synth.triggerAttackRelease(note, '8n');
+            } catch (e) {
+                console.warn('Chime playback skipped:', e);
+            }
+        }
+
+        /**
+         * Play happy celebration arpeggio
+         */
+        function playSuccessFanfare() {
+            if (isMuted || !synth) return;
+            try {
+                const now = Tone.now();
+                synth.triggerAttackRelease('C5', '16n', now);
+                synth.triggerAttackRelease('E5', '16n', now + 0.09);
+                synth.triggerAttackRelease('G5', '16n', now + 0.18);
+                synth.triggerAttackRelease('C6', '8n', now + 0.27);
+            } catch (e) {}
+        }
+
+        /**
+         * Play gentle try-again boop
+         */
+        function playGentleBoop() {
+            if (isMuted || !synth) return;
+            try {
+                const now = Tone.now();
+                synth.triggerAttackRelease('E3', '16n', now);
+                synth.triggerAttackRelease('C3', '8n', now + 0.12);
+            } catch (e) {}
+        }
+
+        /**
+         * Play bubbly magic potion sound when two colors mix
+         */
+        function playBubblyMixSound() {
+            if (isMuted || !synth) return;
+            try {
+                const now = Tone.now();
+                const notes = ['C4', 'E4', 'G4', 'B4', 'D5', 'G5'];
+                notes.forEach((n, idx) => {
+                    synth.triggerAttackRelease(n, '32n', now + idx * 0.06);
+                });
+            } catch (e) {}
+        }
+
+        /**
+         * Spawn celebratory confetti particles around the clicked button or bowl
+         */
+        function spawnConfetti(x, y, baseColor) {
+            const palette = [baseColor, '#FACC15', '#38BDF8', '#F472B6', '#4ADE80', '#A855F7'];
+            for (let i = 0; i < 16; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'confetti';
+                particle.style.left = `${x}px`;
+                particle.style.top = `${y}px`;
+                particle.style.backgroundColor = palette[i % palette.length];
+
+                const angle = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.4;
+                const distance = 65 + Math.random() * 75;
+                particle.style.setProperty('--tx', `${Math.cos(angle) * distance}px`);
+                particle.style.setProperty('--ty', `${Math.sin(angle) * distance - 30}px`);
+
+                document.body.appendChild(particle);
+                setTimeout(() => particle.remove(), 1450);
+            }
+        }
+
+        /**
+         * Update the interactive top prompt banner
+         */
+        function updateBanner(icon, title, subtitle, borderColor = '#E0F2FE') {
+            const bannerCard = document.getElementById('banner-card');
+            document.getElementById('banner-icon').textContent = icon;
+            document.getElementById('banner-title').textContent = title;
+            document.getElementById('banner-subtitle').textContent = subtitle;
+            bannerCard.style.borderColor = borderColor;
+        }
+
+        /**
+         * Handle pressing any color button across Explore, Quiz, and Mix modes
+         */
+        async function handleColorPress(color, btnElement, event) {
+            await initAudio();
+
+            btnElement.classList.remove('animate-pop');
+            void btnElement.offsetWidth;
+            btnElement.classList.add('animate-pop');
+
+            const rect = btnElement.getBoundingClientRect();
+            const centerX = event?.clientX || (rect.left + rect.width / 2);
+            const centerY = event?.clientY || (rect.top + rect.height / 2);
+
+            if (currentMode === 'explore') {
+                playChime(color.note);
+                speak(color.name, 1.18, 0.95);
+                spawnConfetti(centerX, centerY, color.bg);
+
+                updateBanner(
+                    color.emoji,
+                    `That's ${color.name}!`,
+                    'Tap another color to hear its name!',
+                    color.bg
+                );
+            } else if (currentMode === 'quiz') {
+                if (isTransitioningQuiz || !targetColor) return;
+
+                if (color.id === targetColor.id) {
+                    isTransitioningQuiz = true;
+                    score += 1;
+                    document.getElementById('score-display').textContent = score;
+
+                    playSuccessFanfare();
+                    spawnConfetti(centerX, centerY, color.bg);
+
+                    updateBanner(
+                        '🎉',
+                        `Awesome! You found ${color.name}!`,
+                        'Get ready for the next color...',
+                        '#4ADE80'
+                    );
+                    speak(`Yay! ${color.name}!`, 1.25, 1.0);
+
+                    setTimeout(() => {
+                        isTransitioningQuiz = false;
+                        pickNextQuizColor();
+                    }, 1500);
+                } else {
+                    btnElement.classList.remove('animate-wobble');
+                    void btnElement.offsetWidth;
+                    btnElement.classList.add('animate-wobble');
+
+                    playGentleBoop();
+                    updateBanner(
+                        '🤔',
+                        `That's ${color.name}! Try finding ${targetColor.name}!`,
+                        'Give it another tap!',
+                        '#FBBF24'
+                    );
+                    speak(`That's ${color.name}. Try finding ${targetColor.name}!`, 1.12, 0.96);
+                }
+            } else if (currentMode === 'mix') {
+                handleMixSelection(color);
+            }
+        }
+
+        /**
+         * Convert hex color to RGB object for smart color blending
+         */
+        function hexToRgb(hex) {
+            const clean = hex.replace('#', '');
+            return {
+                r: parseInt(clean.substring(0, 2), 16),
+                g: parseInt(clean.substring(2, 4), 16),
+                b: parseInt(clean.substring(4, 6), 16)
+            };
+        }
+
+        /**
+         * Blend two colors using the recipe dictionary or nearest RGB match
+         */
+        function getMixedColorResult(colorA, colorB) {
+            if (colorA.id === colorB.id) {
+                return { name: colorA.name, bg: colorA.bg, text: colorA.text, emoji: colorA.emoji };
+            }
+
+            const key = [colorA.id, colorB.id].sort().join('+');
+            if (MIX_RECIPES[key]) {
+                const matched = COLORS.find(c => c.id === MIX_RECIPES[key]);
+                if (matched) return matched;
+            }
+
+            const rgbA = hexToRgb(colorA.bg);
+            const rgbB = hexToRgb(colorB.bg);
+            const mixR = Math.round((rgbA.r + rgbB.r) / 2);
+            const mixG = Math.round((rgbA.g + rgbB.g) / 2);
+            const mixB = Math.round((rgbA.b + rgbB.b) / 2);
+            const blendedHex = `#${[mixR, mixG, mixB].map(v => v.toString(16).padStart(2, '0')).join('')}`;
+
+            let closest = COLORS[0];
+            let minDist = Infinity;
+            for (const candidate of COLORS) {
+                if (candidate.id === colorA.id || candidate.id === colorB.id) continue;
+                const cRgb = hexToRgb(candidate.bg);
+                const dist = Math.hypot(mixR - cRgb.r, mixG - cRgb.g, mixB - cRgb.b);
+                if (dist < minDist) {
+                    minDist = dist;
+                    closest = candidate;
+                }
+            }
+
+            const brightness = (mixR * 299 + mixG * 587 + mixB * 114) / 1000;
+            return {
+                name: closest.name,
+                bg: blendedHex,
+                text: brightness > 155 ? '#1E293B' : '#FFFFFF',
+                emoji: closest.emoji
+            };
+        }
+
+        /**
+         * Handle selecting two colors in Mix Lab mode
+         */
+        function handleMixSelection(color) {
+            if (mixSelection.length >= 2) {
+                mixSelection = [];
+                resetMixVisuals();
+            }
+
+            mixSelection.push(color);
+            playChime(color.note);
+
+            const slotEl = document.getElementById(`mix-slot-${mixSelection.length}`);
+            slotEl.style.backgroundColor = color.bg;
+            slotEl.style.color = color.text;
+            slotEl.style.borderStyle = 'solid';
+            slotEl.style.borderColor = color.shadow;
+            slotEl.innerHTML = `
+                <span class="text-2xl">${color.emoji}</span>
+                <span class="text-xs font-bold leading-tight text-center px-1">${color.name}</span>
+            `;
+
+            if (mixSelection.length === 1) {
+                speak(`${color.name}! Now pick a second color.`, 1.15, 0.98);
+                updateBanner(
+                    color.emoji,
+                    `Added ${color.name}! Pick 1 more color!`,
+                    'Tap another color to mix them in the Magic Bowl!',
+                    color.bg
+                );
+            } else if (mixSelection.length === 2) {
+                const [first, second] = mixSelection;
+                const result = getMixedColorResult(first, second);
+                const bowl = document.getElementById('mix-result-bowl');
+
+                bowl.classList.remove('animate-swirl');
+                void bowl.offsetWidth;
+                bowl.classList.add('animate-swirl');
+
+                bowl.style.background = result.bg;
+                bowl.style.borderColor = '#C084FC';
+                document.getElementById('mix-result-emoji').textContent = result.emoji;
+                const nameEl = document.getElementById('mix-result-name');
+                nameEl.textContent = result.name;
+                nameEl.style.color = result.text;
+
+                playBubblyMixSound();
+                const bowlRect = bowl.getBoundingClientRect();
+                spawnConfetti(bowlRect.left + bowlRect.width / 2, bowlRect.top + bowlRect.height / 2, result.bg);
+
+                const phrase = `${first.name} and ${second.name} make ${result.name}!`;
+                updateBanner('✨', phrase, 'Tap any color to start a new mix!', result.bg);
+                speak(phrase, 1.2, 0.95);
+            }
+        }
+
+        /**
+         * Reset the Mix Lab slots and Magic Bowl
+         */
+        function resetMixVisuals() {
+            [1, 2].forEach(num => {
+                const slot = document.getElementById(`mix-slot-${num}`);
+                slot.style.backgroundColor = '';
+                slot.style.color = '';
+                slot.style.borderStyle = 'dashed';
+                slot.style.borderColor = '';
+                slot.innerHTML = `
+                    <span class="text-2xl">${num === 1 ? '1️⃣' : '2️⃣'}</span>
+                    <span class="text-xs">Color ${num}</span>
+                `;
+            });
+
+            const bowl = document.getElementById('mix-result-bowl');
+            bowl.style.background = '';
+            bowl.style.borderColor = '';
+            document.getElementById('mix-result-emoji').textContent = '🥣';
+            const nameEl = document.getElementById('mix-result-name');
+            nameEl.textContent = 'Magic Bowl';
+            nameEl.style.color = '';
+        }
+
+        /**
+         * Clear Mix Bowl button action
+         */
+        async function clearMixBowl() {
+            await initAudio();
+            mixSelection = [];
+            resetMixVisuals();
+            playChime('C5');
+            updateBanner('🧪', 'Magic Bowl cleared! Pick two colors!', 'Mix any 2 of our 60 colors!', '#E9D5FF');
+            speak('Bowl cleared! Pick two colors.', 1.15, 1.0);
+        }
+
+        /**
+         * Switch between Explore Mode, Quiz Mode, and Mix Colors Mode
+         */
+        async function setMode(mode) {
+            await initAudio();
+            currentMode = mode;
+            isTransitioningQuiz = false;
+
+            const btnExplore = document.getElementById('btn-explore');
+            const btnQuiz = document.getElementById('btn-quiz');
+            const btnMix = document.getElementById('btn-mix');
+            const quizControls = document.getElementById('quiz-controls');
+            const mixStation = document.getElementById('mix-station');
+
+            const inactiveClass = 'mode-btn px-3 sm:px-4 py-2 rounded-xl font-bold text-sm sm:text-base text-slate-600 hover:bg-slate-200/70';
+
+            btnExplore.className = inactiveClass;
+            btnQuiz.className = inactiveClass;
+            btnMix.className = inactiveClass;
+
+            quizControls.classList.add('hidden');
+            quizControls.classList.remove('flex');
+            mixStation.classList.add('hidden');
+
+            renderColorButtons();
+
+            if (mode === 'explore') {
+                btnExplore.className = 'mode-btn px-3 sm:px-4 py-2 rounded-xl font-bold text-sm sm:text-base bg-indigo-500 text-white shadow-md';
+
+                updateBanner(
+                    '👆',
+                    'Tap any of our 60 colors below!',
+                    'Explore basic, pastel, jewel & metallic shades!',
+                    '#E0F2FE'
+                );
+                speak('Explore mode! Tap any color.', 1.15, 1.0);
+            } else if (mode === 'quiz') {
+                btnQuiz.className = 'mode-btn px-3 sm:px-4 py-2 rounded-xl font-bold text-sm sm:text-base bg-pink-500 text-white shadow-md';
+                quizControls.classList.remove('hidden');
+                quizControls.classList.add('flex');
+
+                score = 0;
+                document.getElementById('score-display').textContent = score;
+                pickNextQuizColor();
+            } else if (mode === 'mix') {
+                btnMix.className = 'mode-btn px-3 sm:px-4 py-2 rounded-xl font-bold text-sm sm:text-base bg-purple-600 text-white shadow-md';
+                mixStation.classList.remove('hidden');
+
+                mixSelection = [];
+                resetMixVisuals();
+
+                updateBanner(
+                    '🧪',
+                    'Color Mixing Lab! Pick ANY two colors!',
+                    'Mix any 2 of our 60 colors in the Magic Bowl!',
+                    '#E9D5FF'
+                );
+                speak('Color Mixing Lab! Pick any two colors to mix together.', 1.15, 0.98);
+            }
+        }
+
+        /**
+         * Repeat the current quiz question aloud
+         */
+        async function repeatQuizPrompt() {
+            await initAudio();
+            if (currentMode === 'quiz' && targetColor) {
+                playChime('G4');
+                speak(`Find ${targetColor.name}!`, 1.18, 0.95);
+            }
+        }
+
+        /**
+         * Filter the color grid by category
+         */
+        function setCategory(cat) {
+            currentCategory = cat;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                if (btn.dataset.cat === cat) {
+                    btn.className = 'cat-btn px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold bg-slate-800 text-white shadow-sm whitespace-nowrap transition';
+                } else {
+                    btn.className = 'cat-btn px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold bg-white text-slate-600 border-2 border-slate-200 hover:bg-slate-100 whitespace-nowrap transition';
+                }
+            });
+            renderColorButtons();
+            if (currentMode === 'quiz') {
+                pickNextQuizColor();
+            }
+        }
+
+        /**
+         * Render the grid of tactile color buttons (filtered by active category)
+         */
+        function renderColorButtons() {
+            const grid = document.getElementById('color-grid');
+            grid.innerHTML = '';
+
+            const visibleColors = currentCategory === 'all'
+                ? COLORS
+                : COLORS.filter(c => c.cat === currentCategory);
+
+            // Responsive grid showing filtered colors cleanly
+            grid.className = 'grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5 sm:gap-3.5 w-full';
+
+            visibleColors.forEach(color => {
+                const btn = document.createElement('button');
+                btn.id = `color-btn-${color.id}`;
+                btn.type = 'button';
+                btn.setAttribute('aria-label', color.name);
+                btn.className = `color-btn rounded-3xl p-2.5 sm:p-4 flex flex-col items-center justify-center gap-1 sm:gap-1.5 aspect-[4/3] focus:outline-none focus:ring-4 focus:ring-indigo-400 cursor-pointer`;
+
+                // Apply dynamic vibrant color + 3D bottom lip shadow
+                btn.style.backgroundColor = color.bg;
+                btn.style.color = color.text;
+                btn.style.boxShadow = `0 6px 0 ${color.shadow}, 0 10px 16px rgba(0,0,0,0.12)`;
+                if (color.border) {
+                    btn.style.border = `3px solid ${color.border}`;
+                }
+
+                btn.innerHTML = `
+                    <span class="text-2xl sm:text-3xl drop-shadow-sm pointer-events-none select-none">${color.emoji}</span>
+                    <span class="text-base sm:text-lg font-bold tracking-wide drop-shadow-sm pointer-events-none select-none leading-tight">${color.name}</span>
+                `;
+
+                // Handle pointer interaction smoothly across touch and mouse
+                btn.addEventListener('click', (e) => handleColorPress(color, btn, e));
+
+                grid.appendChild(btn);
+            });
+        }
+
+        /**
+         * Choose a new random color for Quiz Mode (respects active category filter)
+         */
+        function pickNextQuizColor() {
+            const pool = currentCategory === 'all'
+                ? COLORS
+                : COLORS.filter(c => c.cat === currentCategory);
+
+            let candidates = pool;
+            if (targetColor && pool.length > 1) {
+                candidates = pool.filter(c => c.id !== targetColor.id);
+            }
+            targetColor = candidates[Math.floor(Math.random() * candidates.length)];
+
+            updateBanner(
+                '🎯',
+                `Find the color: ${targetColor.name}!`,
+                'Tap the matching color button below!',
+                '#F472B6'
+            );
+
+            speak(`Can you find ${targetColor.name}?`, 1.18, 0.95);
+        }
+
+        /**
+         * Toggle mute state for voice & sound effects
+         */
+        function toggleMute() {
+            isMuted = !isMuted;
+            const btnMute = document.getElementById('btn-mute');
+            btnMute.textContent = isMuted ? '🔇' : '🔊';
+            btnMute.title = isMuted ? 'Unmute Sound' : 'Mute Sound';
+            if (isMuted && 'speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+        }
+
+        // Initial render on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            renderColorButtons();
+        });
+    </script>
+</body>
+</html>
